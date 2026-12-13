@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 
 #include <assert.h>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -26,7 +27,7 @@ void HantekDsoControl::enableSampling(bool enabled) {
     sampling = enabled;
 
     // Emit signals for initial settings
-    //    emit availableRecordLengthsChanged(controlsettings.samplerate.limits->recordLengths);
+    emit availableRecordLengthsChanged(controlsettings.samplerate.limits->recordLengths);
     //    updateSamplerateLimits();
     //    emit recordLengthChanged(getRecordLength());
     //    if (!isRollMode()) emit recordTimeChanged((double)getRecordLength() / controlsettings.samplerate.current);
@@ -127,8 +128,13 @@ unsigned HantekDsoControl::getRecordLength() const {
 
 Dso::ErrorCode HantekDsoControl::retrieveChannelLevelData() {
     // Get channel level data
-    int errorCode = device->controlRead(&controlsettings.cmdGetLimits);
-    if (errorCode < 0) {
+    const unsigned length = sizeof(OffsetsPerGainStep) * specification->channels;
+    int errorCode = device->controlTransfer(LIBUSB_REQUEST_TYPE_VENDOR | LIBUSB_ENDPOINT_IN,
+                                            (uint8_t)controlsettings.cmdGetLimits.code,
+                                            controlsettings.cmdGetLimits.offsetLimitData(), length,
+                                            controlsettings.cmdGetLimits.value, 0);
+    timestampDebug(QString("Calibration bytes: requested=%1 received=%2").arg(length).arg(errorCode));
+    if (errorCode != (int)length) {
         qWarning() << tr("Couldn't get channel level data from oscilloscope");
         emit statusMessage(tr("Couldn't get channel level data from oscilloscope"), 0);
         emit communicationError();
@@ -201,6 +207,7 @@ std::vector<unsigned char> HantekDsoControl::getSamples(unsigned &previousSample
     // Save raw data to temporary buffer
     std::vector<unsigned char> data(dataLength);
     int errorcode = device->bulkReadMulti(data.data(), dataLength);
+    timestampDebug(QString("Sample bytes: requested=%1 received=%2").arg(dataLength).arg(errorcode));
     if (errorcode < 0) {
         qWarning() << "Getting sample data failed: " << libUsbErrorString(errorcode);
         return std::vector<unsigned char>();
@@ -317,6 +324,16 @@ void HantekDsoControl::convertRawDataToSamples(const std::vector<unsigned char> 
                 double dataBuf = (double)((int)(rawData[bufferPosition] - shiftDataBuf));
                 result.data[channel][pos] = (dataBuf / limit - offset) * gainStep;
             }
+#ifdef DEBUG
+            static unsigned diagnosticCount = 0;
+            if (channel == 0) ++diagnosticCount;
+            if (diagnosticCount % 20 == 1 && controlsettings.voltage[channel].used && !result.data[channel].empty()) {
+                auto bounds = std::minmax_element(result.data[channel].begin(), result.data[channel].end());
+                timestampDebug(QString("Channel %1: min=%2 V max=%3 V offset=%4 limit=%5 gain=%6 samples=%7")
+                                   .arg(channel + 1).arg(*bounds.first).arg(*bounds.second).arg(offset)
+                                   .arg(limit).arg(gainStep).arg(result.data[channel].size()));
+            }
+#endif
         }
     }
 }

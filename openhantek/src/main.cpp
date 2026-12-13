@@ -69,9 +69,11 @@ void applySettingsToDevice(HantekDsoControl *dsoControl, DsoSettingsScope *scope
         dsoControl->setRecordLength(scope->horizontal.recordLength);
     else {
         auto recLenVec = dsoControl->getAvailableRecordLengths();
-        ptrdiff_t index = std::distance(recLenVec.begin(),
-                                        std::find(recLenVec.begin(), recLenVec.end(), scope->horizontal.recordLength));
-        dsoControl->setRecordLength(index < 0 ? 1 : (unsigned)index);
+        auto recordLength = std::find(recLenVec.begin(), recLenVec.end(), scope->horizontal.recordLength);
+        unsigned index = recordLength == recLenVec.end() ? (recLenVec.size() > 1 ? 1 : 0)
+                                                         : (unsigned)std::distance(recLenVec.begin(), recordLength);
+        scope->horizontal.recordLength = recLenVec[index];
+        dsoControl->setRecordLength(index);
     }
     dsoControl->setTriggerMode(scope->trigger.mode);
     dsoControl->setPretriggerPosition(scope->trigger.position * scope->horizontal.timebase * DIVS_TIME);

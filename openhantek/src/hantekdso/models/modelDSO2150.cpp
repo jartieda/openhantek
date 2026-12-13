@@ -38,7 +38,10 @@ void ModelDSO2150::applyRequirements(HantekDsoControl *dsoControl) const {
     dsoControl->addCommand(new BulkTriggerEnabled(), false);
     dsoControl->addCommand(new BulkGetData(), false);
     dsoControl->addCommand(new BulkGetCaptureState(), false);
-    dsoControl->addCommand(new BulkSetGain(), false);
+    BulkSetGain *gainCommand = new BulkSetGain();
+    gainCommand->data()[1] = 0x0f;
+    gainCommand->data()[2] = 0x30;
+    dsoControl->addCommand(gainCommand, false);
 
     dsoControl->addCommand(new BulkSetTriggerAndSamplerate(), false);
     dsoControl->addCommand(new ControlSetOffset(), false);

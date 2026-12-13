@@ -2,6 +2,14 @@ if (NOT WIN32)
     return()
 endif()
 
+if (MINGW)
+    find_path(LIBUSB_INCLUDE_DIR libusb-1.0/libusb.h REQUIRED)
+    find_library(LIBUSB_LIBRARY NAMES usb-1.0 REQUIRED)
+    target_include_directories(${PROJECT_NAME} PRIVATE "${LIBUSB_INCLUDE_DIR}")
+    target_link_libraries(${PROJECT_NAME} "${LIBUSB_LIBRARY}")
+    return()
+endif()
+
 #message("Download libusb1.0")
 #if (NOT EXISTS "${CMAKE_BINARY_DIR}/libusb.7z")
 #    file(DOWNLOAD "http://downloads.sourceforge.net/project/libusb/libusb-1.0/libusb-1.0.20/libusb-1.0.20.7z?r=http%3A%2F%2Flibusb.info%2F&ts=1457005849&use_mirror=vorboss"
